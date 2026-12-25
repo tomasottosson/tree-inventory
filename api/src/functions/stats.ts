@@ -1,5 +1,30 @@
 import { app, type HttpResponseInit } from '@azure/functions'
 import { getContainer } from '../lib/cosmos.js'
+import { seasonOf } from '../lib/season.js'
+
+interface EventRow {
+  positionId: string
+  type: string
+  date: string
+  duration_hours?: number
+}
+
+function summarize(events: EventRow[]) {
+  const coverage: Record<string, Set<string>> = {}
+  let workHours = 0
+  for (const e of events) {
+    if (e.type === 'work_session') {
+      workHours += e.duration_hours ?? 0
+      continue
+    }
+    if (!coverage[e.type]) coverage[e.type] = new Set()
+    coverage[e.type].add(e.positionId)
+  }
+  const eventStats = Object.fromEntries(
+    Object.entries(coverage).map(([type, ids]) => [type, ids.size])
+  )
+  return { eventStats, workHours }
+}
 
 app.http('getStats', {
   methods: ['GET'],
@@ -43,22 +68,22 @@ app.http('getStats', {
     const totalPositions = quarters.reduce((s, q) => s + q.total, 0)
     const totalInventoried = quarters.reduce((s, q) => s + q.inventoried, 0)
 
-    // Count distinct positions per event type
+    // Distinct positions per event type and hours worked, in total and per season
     const eventsContainer = getContainer('events')
-    const { resources: eventRows } = await eventsContainer.items
-      .query('SELECT c.positionId, c.type FROM c WHERE c.type != "work_session"')
+    const { resources: events } = await eventsContainer.items
+      .query<EventRow>('SELECT c.positionId, c.type, c.date, c.duration_hours FROM c')
       .fetchAll()
 
-    const eventCoverage: Record<string, Set<string>> = {}
-    for (const e of eventRows) {
-      if (!eventCoverage[e.type]) eventCoverage[e.type] = new Set()
-      eventCoverage[e.type].add(e.positionId)
+    const bySeason = new Map<number, EventRow[]>()
+    for (const e of events) {
+      const season = seasonOf(e.date)
+      const rows = bySeason.get(season)
+      if (rows) rows.push(e)
+      else bySeason.set(season, [e])
     }
+    const seasons = Array.from(bySeason, ([season, rows]) => ({ season, ...summarize(rows) }))
+      .sort((a, b) => b.season - a.season)
 
-    const eventStats = Object.fromEntries(
-      Object.entries(eventCoverage).map(([type, ids]) => [type, ids.size])
-    )
-
-    return { jsonBody: { quarters, totalPositions, totalInventoried, eventStats } }
+    return { jsonBody: { quarters, totalPositions, totalInventoried, ...summarize(events), seasons } }
   },
 })

@@ -6,16 +6,17 @@ import { QUARTERS } from '../lib/constants'
 import {
   buildEventSet,
   OVERLAY_LABELS,
-  SEASON_LABELS,
   OVERLAY_DONE_LABELS,
 } from '../lib/eventOverlay'
-import type { OverlayMode, SeasonFilter } from '../lib/eventOverlay'
+import type { OverlayMode } from '../lib/eventOverlay'
+import { currentSeason, listSeasons, seasonOf } from '../lib/season'
+import type { SeasonFilter } from '../lib/season'
+import { SeasonPicker } from '../components/ui/SeasonPicker'
 import { MaintenanceQuarterMap } from '../components/maintenance/MaintenanceQuarterMap'
 import { MaintenanceEventForm } from '../components/maintenance/MaintenanceEventForm'
 import type { EventFormData } from '../components/events/EventForm'
 
 const OVERLAY_MODES: OverlayMode[] = ['condition', 'pruning', 'fertilization']
-const SEASON_FILTERS: SeasonFilter[] = ['current', 'previous', 'all']
 
 export function MaintenancePage() {
   const { user } = useAuth()
@@ -24,7 +25,7 @@ export function MaintenancePage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('condition')
-  const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>('current')
+  const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>(currentSeason)
 
   const { data: positions, isLoading, isError } = usePositions(quarterId)
   const batchCreate = useCreateBatchEvents()
@@ -34,6 +35,10 @@ export function MaintenancePage() {
   const eventSet = useMemo(
     () => (overlayEvents ? buildEventSet(overlayEvents, seasonFilter) : new Set<string>()),
     [overlayEvents, seasonFilter]
+  )
+  const seasons = useMemo(
+    () => listSeasons(overlayEvents?.map((e) => seasonOf(e.date))),
+    [overlayEvents]
   )
 
   const treeTotal = useMemo(
@@ -164,22 +169,7 @@ export function MaintenancePage() {
 
       {/* Season filter */}
       {isOverlay && (
-        <div className="flex gap-3 mb-2">
-          {SEASON_FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setSeasonFilter(f)}
-              className={`text-xs px-2 py-1 border-b-2 transition-colors ${
-                seasonFilter === f
-                  ? 'border-stone-800 font-medium text-stone-800'
-                  : 'border-transparent text-stone-500'
-              }`}
-            >
-              {SEASON_LABELS[f]}
-            </button>
-          ))}
-        </div>
+        <SeasonPicker seasons={seasons} value={seasonFilter} onChange={setSeasonFilter} />
       )}
 
       {/* Progress bar */}

@@ -47,6 +47,7 @@ export function useCreateEvent() {
     mutationFn: (data: CreateEventPayload) => api.createEvent(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['events'] })
+      qc.invalidateQueries({ queryKey: ['stats'] })
     },
   })
 }
@@ -57,6 +58,7 @@ export function useCreateBatchEvents() {
     mutationFn: (data: BatchEventPayload) => api.createBatchEvents(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['events'] })
+      qc.invalidateQueries({ queryKey: ['stats'] })
     },
   })
 }

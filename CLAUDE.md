@@ -189,6 +189,7 @@ Exakta positioner att markera bestäms vid första fältinventering.
 ### 2. Översikt / Dashboard (`/dashboard`)
 - Sammanfattning: antal inventerade / ej inventerade positioner per kvarter
 - Stapel eller cirkel per kvarter: fördelning träd/tomt/stubbe
+- Utförda åtgärder och arbetade timmar per vald säsong, bredvid säsongen före
 - Senaste händelser (10 senaste events)
 - Snabbknappar: "Inventera", "Logga åtgärd", "Logga arbetspass"
 
@@ -210,7 +211,7 @@ Exakta positioner att markera bestäms vid första fältinventering.
 
 ### 5. Positionsdetalj (`/position/:id`)
 - All info om en position: type, species, condition, notes
-- Historik: alla events sorterade nyast först
+- Historik: alla events sorterade nyast först, grupperade per säsong
 - Knapp: "Logga åtgärd" → modal/sheet med eventformulär
 - Redigera grunddata (type, species, condition, notes)
 
@@ -239,7 +240,7 @@ Exakta positioner att markera bestäms vid första fältinventering.
 
 ### 9. Exportera redovisning (`/export`)
 - **Genererar den redovisning Länsstyrelsen kräver för kulturmiljöbidraget.**
-- Datumintervall (from/to), default 2026-01-01 till idag
+- Datumintervall (from/to), default 2026-01-01 till idag, med genvägar som fyller i en säsongs datum
 - Förhandsvisning: tabell med alla work_sessions i intervallet
 - Summa timmar längst ner
 - Knapp "Ladda ner Excel" → triggar export-endpoint
@@ -368,11 +369,12 @@ Under overlay-togglen, synlig **bara när overlay !== `condition`**, visas ett s
 
 | Knapp | Logik |
 |-------|-------|
-| **Denna säsong** (default) | Visa events med `date >= YYYY-01-01` där YYYY = innevarande år |
-| **Förra säsongen** | Visa events med `date >= (YYYY-1)-01-01` OCH `date < YYYY-01-01` |
+| **Ett årtal per säsong**, nyast först (default: innevarande säsong) | Visa events vars säsong är det valda årtalet |
 | **Alla** | Ingen datumfiltrering |
 
-Visuellt: tre små knappar under overlay-togglen, kompakt stil (text-xs). Aktiv markeras med understrykning eller `font-medium`, inte bakgrundsfärg (för att skilja dem visuellt från overlay-togglen).
+Säsongen börjar **1 december**: säsong 2027 = 2026-12-01 till 2027-11-30, se designbeslut 8. Datumintervallet visas under knapparna. Komponent: `src/components/ui/SeasonPicker.tsx`.
+
+Visuellt: små knappar under overlay-togglen, kompakt stil (text-xs). Aktiv markeras med understrykning eller `font-medium`, inte bakgrundsfärg (för att skilja dem visuellt från overlay-togglen).
 
 ###### 3. Färgkodning i event-overlay-läge
 
@@ -459,25 +461,14 @@ export function useAllEventOverlay(
 Hjälpfunktion (lägg i `src/lib/eventOverlay.ts`):
 
 ```typescript
-import type { Event } from './types'
+import { seasonOf } from './season'
+import type { SeasonFilter } from './season' // number | 'all'
 
-export type SeasonFilter = 'current' | 'previous' | 'all'
 export type OverlayMode = 'condition' | 'pruning' | 'fertilization'
 
-export function buildEventSet(
-  events: Event[],
-  seasonFilter: SeasonFilter
-): Set<string> {
-  const now = new Date()
-  const currentYear = now.getFullYear()
-
-  const filtered = events.filter((e) => {
-    if (seasonFilter === 'all') return true
-    const year = parseInt(e.date.slice(0, 4))
-    if (seasonFilter === 'current') return year === currentYear
-    if (seasonFilter === 'previous') return year === currentYear - 1
-    return true
-  })
+export function buildEventSet(events: Event[], seasonFilter: SeasonFilter): Set<string> {
+  const filtered =
+    seasonFilter === 'all' ? events : events.filter((e) => seasonOf(e.date) === seasonFilter)
 
   return new Set(filtered.map((e) => e.positionId))
 }
@@ -525,7 +516,7 @@ Nya state-variabler:
 
 ```typescript
 const [overlayMode, setOverlayMode] = useState<OverlayMode>('condition')
-const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>('current')
+const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>(currentSeason)
 ```
 
 Hämta events:
@@ -557,7 +548,7 @@ Ordning uppifrån och ner:
 2. Success/error-banners (befintligt)
 3. Kvartersväljare (befintligt)
 4. **Overlay-toggle** (ny) — tre knappar: Skick | Beskärning | Gödsling
-5. **Säsongsfilter** (ny, bara om overlay !== condition) — Denna säsong | Förra | Alla
+5. **Säsongsfilter** (ny, bara om overlay !== condition) — 2027 | 2026 | … | Alla
 6. **Progressbar** (ny, bara om overlay !== condition)
 7. Karta med positionsnumrering (modifierad MaintenanceQuarterMap)
 8. **Radsummering** (ny, bara om overlay !== condition)
@@ -747,3 +738,5 @@ const QUARTERS = {
 6. **Språk:** Allt användargränssnitt på svenska. Koden (variabelnamn, kommentarer) på engelska.
 
 7. **Arbetspass är separata från positions-events** — `work_session` loggar tid per person och dag mot ett kvarter eller hela odlingen, inte mot enskilda trädpositioner. Det speglar hur arbete faktiskt utförs ("vi beskärde i 4 timmar") snarare än att tvinga fram tidrapportering per träd.
+
+8. **Säsongen börjar 1 december och gäller alla event-typer** — säsong 2027 = 2026-12-01 till 2027-11-30. Vinterbeskärningen delas då inte vid nyår och räknas till den skörd den leder fram till. Säsongen lagras inte på eventet utan räknas ut från `date`. Startmånaden finns i `src/lib/season.ts` och `api/src/lib/season.ts` och måste vara samma i båda. Exporten till Länsstyrelsen styrs av datum, inte säsong.

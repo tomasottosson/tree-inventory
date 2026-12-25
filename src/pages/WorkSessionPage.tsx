@@ -3,11 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useCreateEvent } from '../hooks/useEvents'
 import { WORK_SESSION_ACTIVITIES, WORK_SESSION_AREAS } from '../lib/constants'
+import { today } from '../lib/season'
 import { SwedishDatePicker } from '../components/ui/SwedishDatePicker'
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
 
 export function WorkSessionPage() {
   const navigate = useNavigate()

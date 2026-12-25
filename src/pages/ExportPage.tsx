@@ -3,15 +3,13 @@ import { useWorkSessions } from '../hooks/useEvents'
 import { api } from '../lib/api'
 import { WORK_SESSION_AREAS } from '../lib/constants'
 import type { Event } from '../lib/types'
+import { listSeasons, seasonRange, today } from '../lib/season'
 import { SwedishDatePicker } from '../components/ui/SwedishDatePicker'
+import { SeasonPicker } from '../components/ui/SeasonPicker'
 
 const AREA_LABEL: Record<string, string> = Object.fromEntries(
   WORK_SESSION_AREAS.map((a) => [a.id, a.label])
 )
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
 
 function capitalize(s: string): string {
   if (!s) return s
@@ -27,6 +25,13 @@ export function ExportPage() {
   const [from, setFrom] = useState('2026-01-01')
   const [to, setTo] = useState(today())
 
+  const seasons = listSeasons()
+  const selectedSeason =
+    seasons.find((s) => {
+      const range = seasonRange(s)
+      return range.from === from && range.to === to
+    }) ?? null
+
   const { data: sessions, isLoading, isError } = useWorkSessions(from, to)
 
   const totalHours = sessions?.reduce((sum, e) => sum + (e.duration_hours ?? 0), 0) ?? 0
@@ -37,6 +42,19 @@ export function ExportPage() {
       <p className="text-sm text-stone-500 mb-6">
         Arbetspass för Länsstyrelsens kulturmiljöbidrag
       </p>
+
+      {/* Season shortcut, fills in the dates below */}
+      <SeasonPicker
+        seasons={seasons}
+        value={selectedSeason}
+        onChange={(s) => {
+          if (s === 'all') return
+          const range = seasonRange(s)
+          setFrom(range.from)
+          setTo(range.to)
+        }}
+        showAll={false}
+      />
 
       {/* Date range */}
       <div className="grid grid-cols-2 gap-3 mb-6">
