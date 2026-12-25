@@ -36,11 +36,20 @@ export interface QuarterStats {
   dead: number
 }
 
+export interface SeasonStats {
+  season: number
+  /** Distinct positions with at least one event, per event type */
+  eventStats: Partial<Record<EventType, number>>
+  workHours: number
+}
+
 export interface Stats {
   quarters: QuarterStats[]
   totalPositions: number
   totalInventoried: number
   eventStats: Partial<Record<EventType, number>>
+  workHours: number
+  seasons: SeasonStats[]
 }
 
 export type EventType = 'fertilization' | 'pruning' | 'observation' | 'harvest' | 'treatment' | 'other' | 'work_session'

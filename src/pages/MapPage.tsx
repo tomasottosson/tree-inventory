@@ -7,20 +7,21 @@ import {
   getOverlayColor,
   isActionableTree,
   OVERLAY_LABELS,
-  SEASON_LABELS,
   OVERLAY_DONE_LABELS,
 } from '../lib/eventOverlay'
-import type { OverlayMode, SeasonFilter } from '../lib/eventOverlay'
+import type { OverlayMode } from '../lib/eventOverlay'
+import { currentSeason, listSeasons, seasonOf } from '../lib/season'
+import type { SeasonFilter } from '../lib/season'
+import { SeasonPicker } from '../components/ui/SeasonPicker'
 import { QUARTERS } from '../lib/constants'
 import type { Position } from '../lib/types'
 
 const OVERLAY_MODES: OverlayMode[] = ['condition', 'pruning', 'fertilization']
-const SEASON_FILTERS: SeasonFilter[] = ['current', 'previous', 'all']
 
 export function MapPage() {
   const { data: positions, isLoading, error } = usePositions()
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('condition')
-  const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>('current')
+  const [seasonFilter, setSeasonFilter] = useState<SeasonFilter>(currentSeason)
 
   const eventType = overlayMode !== 'condition' ? overlayMode : undefined
   const { data: overlayEvents } = useAllEventOverlay(eventType)
@@ -28,6 +29,10 @@ export function MapPage() {
   const eventSet = useMemo(
     () => (overlayEvents ? buildEventSet(overlayEvents, seasonFilter) : new Set<string>()),
     [overlayEvents, seasonFilter]
+  )
+  const seasons = useMemo(
+    () => listSeasons(overlayEvents?.map((e) => seasonOf(e.date))),
+    [overlayEvents]
   )
 
   const isOverlay = overlayMode !== 'condition'
@@ -77,22 +82,7 @@ export function MapPage() {
 
       {/* Season filter */}
       {isOverlay && (
-        <div className="flex gap-3 mb-3">
-          {SEASON_FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setSeasonFilter(f)}
-              className={`text-xs px-2 py-1 border-b-2 transition-colors ${
-                seasonFilter === f
-                  ? 'border-stone-800 font-medium text-stone-800'
-                  : 'border-transparent text-stone-500'
-              }`}
-            >
-              {SEASON_LABELS[f]}
-            </button>
-          ))}
-        </div>
+        <SeasonPicker seasons={seasons} value={seasonFilter} onChange={setSeasonFilter} />
       )}
 
       {/* Per-quarter progress */}

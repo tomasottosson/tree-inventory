@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { EventType } from '../../lib/types'
+import { today } from '../../lib/season'
 import { SwedishDatePicker } from '../ui/SwedishDatePicker'
 
 const EVENT_TYPES: { id: EventType; label: string; icon: string }[] = [
@@ -36,9 +37,8 @@ interface Props {
 }
 
 export function EventForm({ onSubmit, loading, submitLabel }: Props) {
-  const today = new Date().toISOString().slice(0, 10)
   const [type, setType] = useState<EventType>('fertilization')
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(today())
   const [notes, setNotes] = useState('')
 
   // Fertilization

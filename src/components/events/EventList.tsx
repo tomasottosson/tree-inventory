@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Event } from '../../lib/types'
+import { seasonOf } from '../../lib/season'
 
 function TrashIcon({ className }: { className?: string }) {
   return (
@@ -235,18 +236,32 @@ export function EventList({ events, onDelete, deletingId }: Props) {
     )
   }
 
+  // Events arrive newest first, so seasons end up newest first too
+  const bySeason = new Map<number, Event[]>()
+  for (const e of events) {
+    const season = seasonOf(e.date)
+    bySeason.set(season, [...(bySeason.get(season) ?? []), e])
+  }
+
   const hasDeletable = !!onDelete && events.some((e) => e.type !== 'work_session')
 
   return (
     <div>
-      <div className="flex flex-col gap-2">
-        {events.map((e) => (
-          <EventRow
-            key={e.id}
-            event={e}
-            onDelete={onDelete}
-            isDeleting={deletingId === e.id}
-          />
+      <div className="flex flex-col gap-4">
+        {[...bySeason].map(([season, seasonEvents]) => (
+          <section key={season}>
+            <h4 className="text-xs font-semibold text-stone-500 mb-1">Säsong {season}</h4>
+            <div className="flex flex-col gap-2">
+              {seasonEvents.map((e) => (
+                <EventRow
+                  key={e.id}
+                  event={e}
+                  onDelete={onDelete}
+                  isDeleting={deletingId === e.id}
+                />
+              ))}
+            </div>
+          </section>
         ))}
       </div>
       {hasDeletable && (

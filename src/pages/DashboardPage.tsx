@@ -1,9 +1,13 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { QUARTER_MAP } from '../lib/constants'
 import { useAuth } from '../hooks/useAuth'
-import type { EventType } from '../lib/types'
+import { currentSeason, listSeasons } from '../lib/season'
+import type { SeasonFilter } from '../lib/season'
+import { SeasonPicker } from '../components/ui/SeasonPicker'
+import type { EventType, Stats } from '../lib/types'
 
 const EVENT_TYPE_LABELS: { type: EventType; label: string; icon: string }[] = [
   { type: 'pruning', label: 'Beskärning', icon: '✂️' },
@@ -31,6 +35,69 @@ function ConditionBadge({ label, value, color }: { label: string; value: number;
     <div className="flex flex-col items-center rounded-lg bg-stone-50 py-2">
       <span className="text-lg font-semibold tabular-nums" style={{ color }}>{value}</span>
       <span className="text-xs text-stone-500">{label}</span>
+    </div>
+  )
+}
+
+function SeasonRow({ label, icon, value, previous }: { label: string; icon: string; value: number; previous: number | null }) {
+  return (
+    <tr>
+      <td className="py-1 text-stone-600">
+        <span className="mr-1.5">{icon}</span>{label}
+      </td>
+      <td className={`py-1 text-right tabular-nums font-medium ${value > 0 ? 'text-stone-800' : 'text-stone-300'}`}>
+        {value.toLocaleString('sv-SE')}
+      </td>
+      {previous !== null && (
+        <td className="py-1 text-right tabular-nums text-stone-500">{previous.toLocaleString('sv-SE')}</td>
+      )}
+    </tr>
+  )
+}
+
+/** Work done in a season, next to the season before it. */
+function SeasonCard({ stats }: { stats: Stats }) {
+  const [season, setSeason] = useState<SeasonFilter>(currentSeason)
+
+  const seasons = listSeasons(stats.seasons.map((s) => s.season))
+  const selected = season === 'all' ? stats : stats.seasons.find((s) => s.season === season)
+  const previousSeason = season !== 'all' && seasons.includes(season - 1) ? season - 1 : null
+  const previous = stats.seasons.find((s) => s.season === previousSeason)
+
+  return (
+    <div className="bg-white rounded-2xl border border-stone-200 p-4 mb-4">
+      <h2 className="text-sm font-semibold text-stone-800 mb-3">Utförda åtgärder</h2>
+      <SeasonPicker seasons={seasons} value={season} onChange={setSeason} />
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-xs text-stone-500">
+            <th className="text-left font-normal pb-1">Positioner med minst en händelse</th>
+            <th className="text-right font-medium pb-1 w-16">{season === 'all' ? 'Alla' : season}</th>
+            {previousSeason !== null && (
+              <th className="text-right font-normal pb-1 w-16">{previousSeason}</th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {EVENT_TYPE_LABELS.map(({ type, label, icon }) => (
+            <SeasonRow
+              key={type}
+              label={label}
+              icon={icon}
+              value={selected?.eventStats[type] ?? 0}
+              previous={previousSeason !== null ? previous?.eventStats[type] ?? 0 : null}
+            />
+          ))}
+        </tbody>
+        <tbody className="border-t border-stone-100">
+          <SeasonRow
+            label="Arbetade timmar"
+            icon="⏱"
+            value={selected?.workHours ?? 0}
+            previous={previousSeason !== null ? previous?.workHours ?? 0 : null}
+          />
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -120,26 +187,7 @@ export function DashboardPage() {
         <div className="text-center py-8 text-stone-400">Laddar...</div>
       ) : stats ? (
         <>
-          {/* Event coverage */}
-          <div className="bg-white rounded-2xl border border-stone-200 p-4 mb-4">
-            <h2 className="text-sm font-semibold text-stone-800 mb-3">Utförda åtgärder</h2>
-            <p className="text-xs text-stone-400 mb-3">Antal positioner med minst en händelse</p>
-            <div className="flex flex-col gap-2">
-              {EVENT_TYPE_LABELS.map(({ type, label, icon }) => {
-                const count = stats.eventStats[type] ?? 0
-                return (
-                  <div key={type} className="flex items-center justify-between text-sm">
-                    <span className="text-stone-600">
-                      <span className="mr-1.5">{icon}</span>{label}
-                    </span>
-                    <span className={`tabular-nums font-medium ${count > 0 ? 'text-stone-800' : 'text-stone-300'}`}>
-                      {count}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          <SeasonCard stats={stats} />
 
           {/* Position overview */}
           <div className="bg-white rounded-2xl border border-stone-200 p-4 mb-4">
